@@ -79,7 +79,12 @@ async def upsert_event(conn: asyncpg.Connection, payload: dict, parsed: dict) ->
             m["is_sidechain"], m["cwd"], m["timestamp"], m["sequence_num"],
         )
         if mid is None:  # already existed
-            mid = await conn.fetchval("SELECT id FROM sessions.messages WHERE uuid = $1", m["uuid"])
+            # Key on (session_id, uuid) so uq_messages_session_uuid serves it.
+            # A uuid-only lookup has no index and walked the whole table per
+            # resent line, which pinned the box from 2026-11-12.
+            mid = await conn.fetchval(
+                "SELECT id FROM sessions.messages WHERE session_id = $1 AND uuid = $2",
+                session_id, m["uuid"])
         msg_id_by_uuid[m["uuid"]] = mid
 
     for tc in parsed["tool_calls"]:
