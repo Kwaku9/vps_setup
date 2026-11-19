@@ -229,12 +229,18 @@ class Store:
                             (request_id, status, detail))
 
 
+POST_TIMEOUT = 120
+
+
 def post(base_url, token, path, payload):
     data = json.dumps(payload, ensure_ascii=False).encode()
     request = urllib.request.Request(base_url.rstrip("/") + path, data=data,
                                      headers={"Authorization": "Bearer " + token,
                                               "Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=15) as response:
+    # The server keeps processing after we give up, and offsets only advance
+    # on success, so a short timeout resends the same lines while the first
+    # copy is still being written. 15 s did exactly that from 2026-11-12.
+    with urllib.request.urlopen(request, timeout=POST_TIMEOUT) as response:
         return json.load(response)
 
 
