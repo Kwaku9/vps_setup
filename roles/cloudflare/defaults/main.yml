@@ -84,8 +84,12 @@ cloudflare_access:
     # text. The only write path is GET /q, which returns 204 and logs the search
     # term to a format that omits $remote_addr.
     - "dsm"
-    # media: static mp4/webm files embedded by the public marketplace site. No backend, no accounts, read-only dir; safe to expose.
-    - "media"
+    # context: timeline-context-api, the graph-RAG blob the buildfol.io chatWidget
+    # Lambda adds to its prompt. A Lambda cannot complete an Access sign-in, so
+    # auth is the x-api-key the app checks (vault: timeline_api_key); Traefik
+    # 403s /docs, /redoc and /openapi.json. The bypass app was created by hand
+    # 2026-06-15 and adopted here 2026-11-20 (same "(public)" naming, no rebuild).
+    - "context"
     # otel: public OTLP/HTTP ingest for the mobile app. Auth happens at Traefik
     # via bearer token in router rule (vault.yml: otel_ingest_token), so CF Access
     # must NOT challenge it — bypass app overrides the wildcard admin policy.
@@ -121,6 +125,14 @@ cloudflare_access:
     # The CF Access app was also deleted 2026-05-26.
     # otlp removed — internal telemetry uses Podman DNS (logs-pod:4318), public URL now behind CF Access
     # dev removed 2026-05-26 — Expo Metro now Tailscale-only, public URL deleted.
+  # Retired public hostnames. Their "(public)" bypass app is DELETED on deploy,
+  # so the hostname falls back to the admins-only wildcard app. Only apps this
+  # role created (name "<host> (public)") are touched.
+  retired_public_services:
+    # media: retired 2026-11-20. Meant for the marketplace industry films, but
+    # it never had a DNS record or a single file; the films stayed in-production.
+    # Re-add to public_services (and remove here) when the films ship.
+    - "media"
   # Student hostnames: each gets its own Access app (more specific than the
   # admins-only wildcard) admitting Authentik groups students OR admins, plus
   # the admin e-mail OTP break-glass. Other policies found on these apps are
