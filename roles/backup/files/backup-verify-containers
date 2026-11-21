@@ -72,12 +72,43 @@ log "  deleted-entirely:$DELETED"
 #     this script should probably NOT trigger unattended.
 #   - $NOTIFY sends Telegram:  "$NOTIFY" "message" "HTML"
 #
+# Policy (2026-11-20): start $STOPPED, alert-only for $DELETED.
+# The snapshot lists only containers that were RUNNING before the backup
+# stopped them, so restarting them cannot undo a deliberate stop (tetragon,
+# expo-dev are never in it). $DELETED needs a tagged Ansible run, which this
+# script never triggers unattended. Telegram on every outcome.
 remediate() {
     _stopped=$1
     _deleted=$2
-    :   # <-- implement
+    _up=""
+    _down=""
+    for name in $_stopped; do
+        podman start "$name" >/dev/null 2>&1 || true
+    done
+    # A start can "succeed" and the container exit seconds later (2026-11-20:
+    # postgres died on ENOSPC 5s after start), so judge by state after a settle.
+    [ -n "$_stopped" ] && sleep "$SETTLE"
+    for name in $_stopped; do
+        if [ "$(podman inspect -f '{{.State.Running}}' "$name" 2>/dev/null)" = "true" ]; then
+            _up="$_up $name"
+        else
+            _down="$_down $name"
+        fi
+    done
+    log "  restarted OK:${_up:- none}"
+    log "  still down:${_down:- none}"
+    _msg="<b>VPS backup: containers missing after restart</b>"
+    [ -n "$_up" ] && _msg="$_msg
+Restarted:$_up"
+    [ -n "$_down" ] && _msg="$_msg
+STILL DOWN:$_down"
+    [ -n "$_deleted" ] && _msg="$_msg
+Deleted, needs ansible:$_deleted"
+    [ -x "$NOTIFY" ] && "$NOTIFY" "$_msg" "HTML" >/dev/null 2>&1 || true
+    # Success only when everything that was missing is running again.
+    [ -z "$_down" ] && [ -z "$_deleted" ]
 }
 # ---------------------------------------------------------------------------
 
-remediate "$STOPPED" "$DELETED"
+remediate "$STOPPED" "$DELETED" && exit 0
 exit 1

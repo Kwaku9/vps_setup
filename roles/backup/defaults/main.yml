@@ -30,7 +30,17 @@ backup:
   # VictoriaMetrics grows ~2-3G a month and is the largest piece: revisit this
   # when a run logs "staged" above ~11G. With stream_to_r2 false the peak is
   # staging + the largest piece and this must go back to ~18.
+  # 2026-11-20: this fixed floor let a run start with 12.77G free while staging
+  # grew to 13.4G; the disk hit 0 and authentik-postgres, loki and tempo could
+  # not restart (5.5h auth outage). It is now only the MINIMUM: the pre-flight
+  # gate also requires (previous staging size + restart_floor_gb), read from
+  # /var/lib/vps-backup/last-staged-kb, so it tracks archive growth on its own.
   min_free_gb: 12
+  # Free space kept back for the stopped pods to restart (lock files, WAL).
+  # Part of the pre-flight requirement, and checked again after staging: if
+  # less remains, today's staging is DROPPED before the pods restart (services
+  # beat the backup) and Telegram is told.
+  restart_floor_gb: 3
   # Stream the outer tar straight into the R2 crypt remote instead of writing a
   # local final archive first (see step 8 of backup.sh.j2). Requires
   # r2_enabled + r2_encrypt, s3_enabled false, local_copies_after_offsite 0.
