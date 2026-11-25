@@ -57,7 +57,7 @@ boot_services:
     - { name: management-pod,            enabled: true,  depends_on: [authentication-pod] }
     - { name: backend-pod,               enabled: true,  depends_on: [security-infra-pod, shared-db-pod] }
     - { name: frontend-pod,              enabled: true,  depends_on: [backend-pod] }
-    - { name: dev-pod,                    enabled: true,  depends_on: [] }
+    - { name: dev-pod,                    enabled: false, depends_on: [] }   # only member expo-dev is disabled (2026-11-25); pod start revived it
     # security-infra-pod is Traefik + CrowdSec: the ONLY ingress path into this
     # host. It had no OpenRC unit at all, so nothing restarted it after a reboot
     # and nothing protected it from the weekly prune — the worst omission in this
