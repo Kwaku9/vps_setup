@@ -71,7 +71,7 @@
 
     - role: grafana-reports
       tags: ['grafana-reports', 'reports']
-      when: grafana_reports.enabled | default(true)
+      # no `when`: the role itself removes the container/pod when grafana_reports.enabled is false
 
     - role: management
       tags: ['management', 'admin']

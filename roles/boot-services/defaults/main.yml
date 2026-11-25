@@ -25,7 +25,7 @@ boot_services:
   pods:
     - { name: shared-db-pod,            enabled: true,  depends_on: [] }
     - { name: logs-pod,                  enabled: true,  depends_on: [shared-db-pod] }
-    - { name: tempo-pod,                 enabled: true,  depends_on: [] }
+    - { name: tempo-pod,                 enabled: false, depends_on: [] }   # Tempo retired 2026-11-25 (monitoring.tempo.enabled: false)
     # Renamed 2026-07-29: this entry said `monitoring-pod`, but no such pod has
     # ever existed — the real pod is `metrics-pod` (grafana, victoriametrics,
     # vmalert, renderer). The consequence was silent and long-lived: the boot
@@ -113,7 +113,7 @@ boot_services:
     # loopback :8765. Deployed and healthy since 2026-08-09 but never added here, so
     # it had no boot unit and was a prune-reap candidate — the same gap that took out
     # neo4j-pod and the coders. Renders against Grafana, so order it after metrics-pod.
-    - { name: reports-pod,               enabled: true,  depends_on: [metrics-pod] }
+    - { name: reports-pod,               enabled: false, depends_on: [metrics-pod] }   # grafana-reports retired 2026-11-25 (grafana_reports.enabled: false)
     # aicortex.cloud apex: Capability Marketplace (frontend + catalog API in
     # one pod; the API needs the enterprise DB, the frontend needs traefik).
     # Added with roles/marketplace.
