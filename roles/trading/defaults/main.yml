@@ -3,6 +3,13 @@
 
 trading:
   enabled: true
+  # Kill switch for every SPY/QQQ (IBKR, trading-pod) schedule. Owner, 2026-11-25: "stop the cron jobs related
+  # to the SPY QQQ trading pod, stop all of it". false turns every cron this role AND roles/monitoring install
+  # for the trading pod to state: absent (OHLC ingest + resample + log rotate, MarketWatch monitor, level watches,
+  # pre-open probe, approval poll + prompts, feed keeper, chain/bars/context capture, ivscan-daily, position-sync,
+  # daily-market-notify). Scripts and the created-not-started pods stay installed; trading-pod was
+  # `podman pod stop`ped by hand the same day (the feed keeper had been restarting ibeam). Set true to re-arm.
+  schedules_enabled: false
 
   # Backtrader container
   backtrader:
