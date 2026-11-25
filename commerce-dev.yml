@@ -8,6 +8,18 @@
   vars:
     commerce_host: "commerce-dev.{{ domain_name }}"
     commerce_root: /opt/aicortex-commerce-dev
+    # Owner, 2026-11-25: "stop, bring it down, commerce-dev and commerce-mcp-dev". false runs
+    # commerce-dev-down-tasks.yml instead of the runtime: it removes the two containers (a stopped member
+    # would be revived by commerce-dev-pod's boot unit), their Traefik routes, their retention crons and the
+    # development-only alert rules. commerce-dev-pod, its boot unit, commerce-sync-dev-zone, the data, the
+    # identity refresh and backup crons all stay. Re-deploy with -e commerce_dev_enabled=true; note that
+    # commerce-monitoring.yml -e commerce_monitoring_activate=true reinstalls the FULL rule set.
+    commerce_dev_enabled: false
   tasks:
     - name: Apply commerce runtime with persistent backend selection
       ansible.builtin.include_tasks: commerce-runtime-tasks.yml
+      when: commerce_dev_enabled | bool
+
+    - name: Retire the development runtime while disabled
+      ansible.builtin.include_tasks: commerce-dev-down-tasks.yml
+      when: not (commerce_dev_enabled | bool)

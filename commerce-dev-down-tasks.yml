@@ -1,0 +1,82 @@
+---
+# Retire the AICORTEX Commerce development runtime (included by commerce-dev.yml when
+# commerce_dev_enabled is false). Owner, 2026-11-25: "stop, bring it down, commerce-dev and commerce-mcp-dev".
+# Removes only what cannot stay without the two containers; everything else is untouched so
+# -e commerce_dev_enabled=true deploys again from the same data.
+
+- name: Remove the development runtime and the shopper MCP listener
+  containers.podman.podman_container:
+    name: "{{ item }}"
+    state: absent
+  loop:
+    - commerce-dev
+    - commerce-mcp-dev
+
+- name: Remove their Traefik routes (file provider reloads on its own)
+  ansible.builtin.file:
+    path: "/opt/compose/traefik/dynamic/{{ item }}"
+    state: absent
+  loop:
+    - commerce-dev.yml
+    - commerce-mcp-dev.yml
+
+- name: Remove the retention crons that exec into the removed containers
+  ansible.builtin.cron:
+    name: "{{ item }}"
+    state: absent
+  loop:
+    - AICORTEX commerce expired synthetic demo retention
+    - AICORTEX commerce MCP aggregate retention
+
+# The per-minute collector (commerce-monitoring.yml) also watches the production FBA pilot worker, backups
+# and restores on this box, so it keeps running. Its development-zone conditions now read 1 forever, so the
+# rules that would page on them are dropped from the installed rule file; the Amazon, backup, restore and
+# collector-health rules stay.
+- name: Read the installed commerce alert rules
+  ansible.builtin.stat:
+    path: /opt/compose/prometheus-rules/commerce.yml
+  register: commerce_rules_file
+
+- name: Drop the development-only alert rules
+  when: commerce_rules_file.stat.exists
+  block:
+    - name: Load installed rules
+      ansible.builtin.slurp:
+        src: /opt/compose/prometheus-rules/commerce.yml
+      register: commerce_rules_live
+
+    - name: Filter the development-only alerts out of every group
+      vars:
+        commerce_dev_only_alerts:
+          - CommerceMcpInternalDown
+          - CommerceMcpPublicDown
+          - CommercePublicationStoreUnavailable
+          - CommerceAuthTelemetryUnavailable
+          - CommerceAuthenticationSpike
+          - CommerceAuthenticationCritical
+          - CommerceHttpErrors
+        commerce_rules_parsed: "{{ commerce_rules_live.content | b64decode | from_json }}"
+      ansible.builtin.set_fact:
+        commerce_rules_filtered: >-
+          {%- set groups = [] -%}
+          {%- for grp in commerce_rules_parsed.groups -%}
+            {%- set _ = groups.append(grp | combine({'rules': grp.rules | rejectattr('alert', 'in', commerce_dev_only_alerts) | list})) -%}
+          {%- endfor -%}
+          {{ commerce_rules_parsed | combine({'groups': groups}) }}
+
+    - name: Install the filtered rule file
+      ansible.builtin.copy:
+        content: "{{ commerce_rules_filtered | to_nice_json(indent=2) }}\n"
+        dest: /opt/compose/prometheus-rules/commerce.yml
+        owner: root
+        group: root
+        mode: '0644'
+      register: commerce_rules_trimmed
+
+    - name: Reload the alert engine without restarting shared monitoring
+      ansible.builtin.command: podman exec vmalert kill -HUP 1
+      when: commerce_rules_trimmed.changed
+
+- name: Report
+  ansible.builtin.debug:
+    msg: "commerce-dev and commerce-mcp-dev removed; routes, retention crons and dev-only alert rules dropped. commerce-dev-pod, sync worker, data and backups untouched."
