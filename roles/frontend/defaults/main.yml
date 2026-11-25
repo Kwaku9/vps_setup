@@ -22,7 +22,10 @@ frontend:
 # Source lives at roles/frontend/files/geospatial-dashboard/ and is synced
 # to the build context on every deploy.
 worldview:
-  enabled: true
+  # Off 2026-11-25 (owner: "stop worldview-dev"): geo.aicortex.cloud has been down for weeks, its ais-relay feed was
+  # retired the same day, and the Vite dev server held ~22 MB resident on a swapping box. The disabled path below
+  # REMOVES the container (frontend-pod's boot unit would revive a stopped member); source + npm deps stay.
+  enabled: false
   container_name: "worldview-dev"
   image: "docker.io/library/node:22-alpine"
   source_dir: "/opt/compose/geospatial-dashboard"
