@@ -1,0 +1,34 @@
+---
+# Beszel agent: resource/availability stats for the Beszel hub on the Debian server.
+# Owner approved 2026-12-11/12 (box shuts down 2026-12-26).
+#
+# The HUB dials the AGENT over SSH, so the agent only listens:
+#   - Official static (musl-safe) Go binary under OpenRC supervise-daemon, as a
+#     dedicated unprivileged system user. No container, so no pod (lint-pods.sh n/a).
+#   - Binds the tailnet IP only (LISTEN), never 0.0.0.0, never the public IP.
+#   - iptables chain BESZEL_AGENT drops tailnet traffic to listen_port from anyone
+#     but the hub, jumped to BEFORE the blanket tailscale0 accept.
+#   - Container stats come from the rootful podman API socket (docker-compatible).
+#     That socket is already mode 0666 (podman-socket service), so no group change.
+#
+# `key` is the hub's PUBLIC ssh key (not a secret).
+beszel_agent:
+  enabled: true
+  version: "0.21.2"
+  # sha256 of beszel-agent_linux_amd64.tar.gz, from beszel_0.21.2_checksums.txt.
+  sha256: "0359a4c3b9d800ba865b2be4081c7f0df8ba29a8c5c0ac76e72f490f28496909"
+  install_dir: "/usr/local/lib/beszel-agent"
+  data_dir: "/var/lib/beszel-agent"
+  user: "beszel"
+  # This box's tailnet IPv4 (same value as tailscale.ip in roles/tailscale/defaults).
+  listen_ip: "100.121.252.38"
+  listen_port: 45876
+  # Beszel hub (Debian server) tailnet IP, the ONLY client allowed to connect.
+  hub_ip: "100.80.192.111"
+  key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAMrq4PwwBgKkZ06OHPIGPPINTAMSzZL+zpzKjdx6KN8"
+  podman_socket: "/run/podman/podman.sock"
+  # Box is memory-pressured and CPU-capped. Hard cgroup caps via OpenRC
+  # (rc_cgroup_mode=unified), plus a soft Go heap target below the hard cap.
+  memory_max: "67108864"   # 64 MiB
+  gomemlimit: "40MiB"
+  cpu_max: "25000 100000"  # 0.25 core

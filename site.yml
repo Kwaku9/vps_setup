@@ -112,6 +112,12 @@
       tags: ['portainer-agent']
       when: portainer_agent.enabled | default(true)
 
+    # Beszel agent, tailnet-only (the Debian Beszel hub dials it over SSH). After
+    # tailscale for the same reason as portainer-agent. Owner approved 2026-12-12.
+    - role: beszel-agent
+      tags: ['beszel-agent']
+      when: beszel_agent.enabled | default(true)
+
     - role: ai-stack
       tags: ['ai-stack', 'openwebui', 'searxng']
       when: ai_stack.enabled | default(true)
