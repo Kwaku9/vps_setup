@@ -1,0 +1,40 @@
+---
+# Portainer Agent: lets the Portainer CE server on the owner's laptop manage this
+# box's rootful podman. Owner approved 2026-12-11 (box shuts down 2026-12-26).
+#
+# Exposure, deliberately narrow:
+#   - The container publishes NO ports. It sits on the default `podman` bridge at a
+#     fixed IP and is reached only through a socat forwarder bound to the tailnet IP
+#     (same pattern as roles/tailscale `tailscale_forwarders`, which avoids the
+#     netavark port-binding failure mode). Never 0.0.0.0, never the public IP.
+#   - socat `range=` accepts only allowed_sources, and an iptables INPUT rule drops
+#     tailnet traffic to listen_port from anyone else (two independent layers).
+#
+# AGENT_SECRET comes from the ROOT vault.yml (`portainer_agent_secret`); the root
+# vault outranks group_vars/alpine_servers/vault.yml, so it must live there.
+# Same value as the laptop's ~/.config/portainer/agent_secret.
+portainer_agent:
+  enabled: true
+  container_name: "portainer-agent"
+  # Pods-first (scripts/lint-pods.sh): the pod owns the network namespace and the fixed IP.
+  pod_name: "portainer-agent-pod"
+  # Pinned. Fall back to `lts` only if this tag disappears.
+  image: "docker.io/portainer/agent:2.45.5"
+  # Default podman bridge (10.88.0.0/16): unused by every other workload, outside the
+  # netseg zones. The agent needs no egress; host->container is OUTPUT, replies ride
+  # the INPUT ESTABLISHED accept.
+  network: "podman"
+  container_ip: "10.88.0.90"
+  container_port: 9001
+  # This box's tailnet IPv4 (same value as tailscale.ip in roles/tailscale/defaults).
+  listen_ip: "100.121.252.38"
+  listen_port: 9001
+  # Laptop (Portainer CE server) tailnet IP, the ONLY client allowed to connect.
+  # A single address on purpose: socat's range= takes one network.
+  allowed_source: "100.79.60.27"
+  # Box is memory-pressured and CPU-capped: keep the agent small.
+  memory: "128m"
+  cpus: "0.25"
+  # Rootful podman API socket, served by the OpenRC `podman-socket` service.
+  podman_socket: "/run/podman/podman.sock"
+  volumes_dir: "/var/lib/containers/storage/volumes"

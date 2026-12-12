@@ -105,6 +105,13 @@
       tags: ['tailscale']
       when: tailscale.enabled | default(true)
 
+    # Portainer Agent, tailnet-only (laptop Portainer CE manages this box). After
+    # tailscale: it binds the tailnet IP and its INPUT restriction must sit in front
+    # of the tailscale0 accept. Owner approved 2026-12-11.
+    - role: portainer-agent
+      tags: ['portainer-agent']
+      when: portainer_agent.enabled | default(true)
+
     - role: ai-stack
       tags: ['ai-stack', 'openwebui', 'searxng']
       when: ai_stack.enabled | default(true)
