@@ -109,6 +109,23 @@ REVOKE ALL ON SCHEMA public FROM grafana_student;
 GRANT USAGE ON SCHEMA student_view TO grafana_student;
 GRANT SELECT ON ALL TABLES IN SCHEMA student_view TO grafana_student;
 
+-- 3d. etl_ro: the laptop Journey Tracker graph ETL
+-- (local/etl/sync_sessions_to_neo4j.py, reached over an SSH tunnel). It used to
+-- log in as session_ingest (read-write on everything) or postgres. It reads
+-- exactly these eight sessions.* tables and writes nothing. Its own password
+-- (vault pg_etl_ro_password) so it rotates independently of Grafana and recall;
+-- on the laptop it exists only inside the vault, decrypted at run time by
+-- local/etl/run-etl.sh. A new table in the ETL's SQL needs a grant here.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'etl_ro') THEN CREATE ROLE etl_ro LOGIN; END IF;
+END $$;
+GRANT CONNECT ON DATABASE enterprise TO etl_ro;
+GRANT USAGE ON SCHEMA sessions TO etl_ro;
+GRANT SELECT ON sessions.sessions, sessions.projects, sessions.subagents,
+                sessions.messages, sessions.tool_calls, sessions.artifacts,
+                sessions.git_commits, sessions.git_repos                           TO etl_ro;
+ALTER ROLE etl_ro SET default_transaction_read_only = on;
+
 -- 4. ops_dashboard: exactly what the dashboard's code touches, nothing more.
 -- It used to be in app_rw (read + write on every table in every schema),
 -- which is far too much for a web app; its audit table relies on a trigger
@@ -125,4 +142,4 @@ GRANT SELECT, UPDATE         ON gateway.approvals                               
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA sessions                                    TO ops_dashboard;
 REVOKE app_rw FROM ops_dashboard;
 
--- Verify with:  \du   and   SELECT rolname FROM pg_roles WHERE rolname LIKE 'app\_%' OR rolname IN ('grafana_ro','session_ingest','ops_dashboard','telegram_gw','recall_ro');
+-- Verify with:  \du   and   SELECT rolname FROM pg_roles WHERE rolname LIKE 'app\_%' OR rolname IN ('grafana_ro','session_ingest','ops_dashboard','telegram_gw','recall_ro','etl_ro');
