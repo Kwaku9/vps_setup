@@ -1,0 +1,38 @@
+---
+# Wazuh agent -> the estate Wazuh manager on the Debian server (tailnet).
+# Owner approved 2026-12-14 ("Wazuh agents installed everywhere").
+#
+# DELIBERATE STOPGAP ON AN EOL BUILD: Wazuh no longer ships Alpine packages past
+# 4.8.x. The official signed repo (4.x/alpine/v3.12/main) tops out at 4.8.2-r1, so
+# this box runs a 4.8.2 agent against the 4.14.3 manager (older agent -> newer
+# manager is supported; an agent must never exceed the manager). Owner chose this
+# 2026-12-14 over a source build. RETIRE WITH THE BOX on 2026-12-26.
+#
+#   - Official apk from a TAGGED repo (@wazuh), so nothing else is ever pulled from
+#     it, and the version is pinned in /etc/apk/world (wazuh-agent@wazuh=<ver>).
+#   - Signing key verified by sha256 before apk trusts it.
+#   - The agent only dials OUT to the manager (1514 events, 1515 enrollment); it
+#     opens NO listening port.
+#   - Enrollment: agent-auth, once, only while client.keys is empty. The password
+#     (root vault.yml: wazuh_agent_registration_password) is written to
+#     etc/authd.pass for that single run and removed straight after (no argv).
+#   - Own OpenRC service (the package's /etc/init.d/wazuh-agent is a SysV-style
+#     script, left untouched and not enabled) with hard cgroup caps.
+wazuh_agent:
+  enabled: true
+  version: "4.8.2-r1"
+  repo_tag: "wazuh"
+  repo_url: "https://packages.wazuh.com/4.x/alpine/v3.12/main"
+  key_name: "alpine-devel@wazuh.com-633d7457.rsa.pub"
+  key_url: "https://packages.wazuh.com/key/alpine-devel%40wazuh.com-633d7457.rsa.pub"
+  key_sha256: "97120bcc096c1f588eef04bbf7a3d61d21407fec67ea7ad1e6ada495359858ba"
+  # Wazuh manager (Debian server) tailnet IP.
+  manager_ip: "100.80.192.111"
+  manager_port: 1514
+  enrollment_port: 1515
+  agent_name: "alpine-vps"
+  service: "wazuh-agent-rc"
+  # Box is memory-pressured and CPU-capped (rc_cgroup_mode=unified).
+  memory_high: "134217728"  # 128 MiB: reclaim/throttle above this
+  memory_max: "201326592"   # 192 MiB: hard cap
+  cpu_max: "25000 100000"   # 0.25 core

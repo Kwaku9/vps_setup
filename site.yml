@@ -118,6 +118,12 @@
       tags: ['beszel-agent']
       when: beszel_agent.enabled | default(true)
 
+    # Wazuh agent -> Debian Wazuh manager (outbound only). Owner approved 2026-12-14.
+    # Stopgap 4.8.2 (Wazuh ships no newer Alpine build); retire with the box 2026-12-26.
+    - role: wazuh-agent
+      tags: ['wazuh-agent']
+      when: wazuh_agent.enabled | default(true)
+
     - role: ai-stack
       tags: ['ai-stack', 'openwebui', 'searxng']
       when: ai_stack.enabled | default(true)
